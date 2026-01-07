@@ -10,6 +10,7 @@ LLMType = Literal[
     "gpt-3.5-turbo",
     "azure-4-32k",
     "azure-3.5",
+    "gpt-4o",
 ]
 
 
