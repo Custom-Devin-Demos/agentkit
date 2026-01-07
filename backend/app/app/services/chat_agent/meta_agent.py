@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+import logging
 from typing import Callable, List, Optional
 
 from langchain.agents import AgentExecutor
@@ -9,10 +10,12 @@ from langchain.schema import AIMessage, HumanMessage
 from app.core.config import settings
 from app.schemas.agent_schema import AgentConfig
 from app.schemas.tool_schema import LLMType
-from app.services.chat_agent.helpers.llm import get_llm
+from app.services.chat_agent.helpers.llm import get_llm, get_token_length
 from app.services.chat_agent.router_agent.SimpleRouterAgent import SimpleRouterAgent
 from app.services.chat_agent.tools.tools import get_tools
 from app.utils.config_loader import get_agent_config
+
+logger = logging.getLogger(__name__)
 
 
 def get_conv_token_buffer_memory(
@@ -33,6 +36,9 @@ def get_conv_token_buffer_memory(
     Returns:
         ConversationTokenBufferMemory: The ConversationTokenBufferMemory object.
     """
+    initial_tokens = sum(get_token_length(msg.content if isinstance(msg.content, str) else "") for msg in chat_messages)
+    logger.info(f"Chat history initial token count: {initial_tokens}")
+
     agent_config = get_agent_config()
     llm = get_llm(
         agent_config.common.llm,
@@ -68,6 +74,18 @@ def get_conv_token_buffer_memory(
                 outputs={"output": ""},
             )
         i += 1
+
+    stored_messages = memory.chat_memory.messages
+    final_tokens = sum(get_token_length(msg.content if isinstance(msg.content, str) else "") for msg in stored_messages)
+
+    if len(stored_messages) < len(chat_messages):
+        truncated_count = len(chat_messages) - len(stored_messages)
+        logger.warning(
+            f"Chat history truncated: {truncated_count} messages removed, "
+            f"tokens reduced from {initial_tokens} to {final_tokens}"
+        )
+    else:
+        logger.info(f"Chat history preserved: {len(chat_messages)} messages, {final_tokens} tokens")
 
     return memory
 
